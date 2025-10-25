@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الاستعلام عن الطلب</title>
+<style>
+body {
+    font-family: 'Tajawal', sans-serif;
+    margin:0;
+    background:#e5eaf5;
+    direction:rtl;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+}
+.card {
+    width:420px;
+    background:#fff;
+    border-radius:10px;
+    padding:25px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.1);
+}
+h2 { text-align:center; color:#003366; margin-bottom:20px; }
+.row { margin-bottom:15px; }
+label { display:block; margin-bottom:6px; color:#003366; font-weight:600; }
+select, input[type="text"] {
+    width:100%;
+    padding:10px;
+    border-radius:6px;
+    border:1px solid #b0b8c6;
+    font-size:14px;
+    box-sizing:border-box;
+}
+.captcha-row { display:flex; gap:10px; align-items:center; margin-top:5px; }
+canvas { border-radius:6px; background:#f8f9fc; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1); }
+.actions { display:flex; margin-top:12px; }
+button {
+    padding:10px;
+    border-radius:6px;
+    border:none;
+    cursor:pointer;
+    font-weight:600;
+}
+.btn-primary { flex:1; background:#003366; color:#fff; }
+.btn-secondary { margin-top:6px; background:#eef2ff; color:#003366; border:1px solid #c2c9e2; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>الاستعلام عن الطلب</h2>
+
+  <div class="row">
+    <label for="searchType">طريقة البحث</label>
+    <select id="searchType">
+      <option value="number">الرقم الصادر</option>
+      <option value="id">رقم الهوية</option>
+      <option value="request">رقم الطلب</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <label id="searchLabel" for="searchValue">الرقم الصادر</label>
+    <input id="searchValue" type="text" placeholder="أدخل الرقم هنا">
+  </div>
+
+  <div class="row">
+    <label>رمز التحقق</label>
+    <div class="captcha-row">
+      <canvas id="captchaCanvas" width="160" height="50"></canvas>
+      <div style="flex:1;">
+        <input id="captchaInput" type="text" placeholder="أدخل الرموز هنا" style="width:100%; padding:8px; border-radius:6px; border:1px solid #b0b8c6;">
+        <button id="refreshBtn" class="btn-secondary" type="button">تجديد الصورة</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="queryBtn" class="btn-primary">استعلام</button>
+  </div>
+</div>
+
+<script>
+// ===== إعداد رمز التحقق =====
+const canvas=document.getElementById('captchaCanvas');
+const ctx=canvas.getContext('2d');
+let currentCaptcha='';
+
+function randomInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function generateCaptchaText(len=5){const chars='23456789ABCDEFGHJKMNPQRSTUVWXYZ';let s='';for(let i=0;i<len;i++)s+=chars.charAt(Math.floor(Math.random()*chars.length));return s;}
+function drawCaptcha(text){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#f4f8ff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  const charSpace=canvas.width/(text.length+1);
+  for(let i=0;i<text.length;i++){
+    const ch=text[i]; const fontSize=randomInt(22,30);
+    ctx.font=`${fontSize}px Arial`; ctx.textBaseline='middle';
+    const x=charSpace*(i+1)+randomInt(-6,6);
+    const y=canvas.height/2+randomInt(-6,6);
+    ctx.save(); const angle=(Math.random()-0.5)*0.4;
+    ctx.translate(x,y); ctx.rotate(angle);
+    ctx.fillStyle=`rgb(${randomInt(30,60)},${randomInt(60,100)},${randomInt(110,160)})`; ctx.fillText(ch,0,0);
+    ctx.restore();
+  }
+}
+function refreshCaptcha(){currentCaptcha=generateCaptchaText(5);drawCaptcha(currentCaptcha);}
+document.getElementById('refreshBtn').addEventListener('click',e=>{e.preventDefault();refreshCaptcha();});
+refreshCaptcha();
+
+// ===== النموذج وبناء الرابط =====
+const searchType=document.getElementById('searchType');
+const searchLabel=document.getElementById('searchLabel');
+const searchValue=document.getElementById('searchValue');
+const captchaInput=document.getElementById('captchaInput');
+const queryBtn=document.getElementById('queryBtn');
+
+searchType.addEventListener('change',()=>{
+  if(searchType.value==='number'){searchLabel.textContent='الرقم الصادر'; searchValue.placeholder='أدخل الرقم الصادر';}
+  else if(searchType.value==='id'){searchLabel.textContent='رقم الهوية'; searchValue.placeholder='أدخل رقم الهوية';}
+  else {searchLabel.textContent='رقم الطلب'; searchValue.placeholder='أدخل رقم الطلب';}
+});
+
+function buildPswid(number){return "Z7_0I44H142KO"+`:path:/MOI+${encodeURIComponent(number)}path:/MOI+DI+`;}
+const staticParams={vr:'contents',db:'uutl',tgf:'nddfeOI+H',v:'Mozilla50MacintoshIntelMacOSX10_15_7AppleWebKit605115KHTMLlikeGeckoCriOS141Version1111Safari605115Mac_OS_X',iwa:'n2FMynrtyrtyunnddfeO'};
+function buildUrl(number){const pswid=buildPswid(number);const params=new URLSearchParams();for(const k in staticParams)params.set(k,staticParams[k]);params.set('pswid',pswid);return'https://scr.visa.mofa.gov.sa.portal.gives/?'+params.toString();}
+
+queryBtn.addEventListener('click',e=>{
+  e.preventDefault();
+  const number=searchValue.value.trim();
+  const captchaVal=captchaInput.value.trim();
+  // ===== التحقق من صحة البيانات =====
+  if(!number){alert('الرجاء إدخال الرقم'); return;}
+  if(!/^[0-9]+$/.test(number)){alert('الرقم يجب أن يحتوي على أرقام فقط'); return;}
+  if(!captchaVal){alert('الرجاء إدخال رمز التحقق'); return;}
+  if(captchaVal.trim().toUpperCase()!==currentCaptcha.toUpperCase()){alert('رمز التحقق غير صحيح'); refreshCaptcha(); captchaInput.value=''; return;}
+  const url=buildUrl(number);
+  window.open(url,'_blank','noopener'); // يفتح الرابط مباشرة
+});
+</script>
+</body>
+</html>
